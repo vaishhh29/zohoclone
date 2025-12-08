@@ -8,6 +8,8 @@ import DraftScreen from './DraftScreen';
 import SpamScreen from './SpamScreen';
 import TrashScreen from './TrashScreen';
 import GroupsScreen from './GroupsScreen';
+import MailDetailScreen from './MailDetails';
+import SentDetails from './SentDetails';
 
 const MailStack = createNativeStackNavigator();
 
@@ -70,6 +72,20 @@ const MailStackNavigator = () => {
         <MailStack.Screen 
         name="Group" 
         component={GroupsScreen} 
+        options={{ 
+    
+        }}
+ />
+  <MailStack.Screen 
+        name="MailDetail" 
+        component={MailDetailScreen} 
+        options={{ 
+    
+        }}
+ />
+  <MailStack.Screen 
+        name="sentdetails" 
+        component={SentDetails} 
         options={{ 
     
         }}
