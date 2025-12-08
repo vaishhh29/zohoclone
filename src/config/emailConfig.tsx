@@ -1,15 +1,15 @@
 export const EMAIL_CONFIG = {
-  user: "sales@msrautomation.com",
-  password: "Thir@n360@i",
+  user: "",
+  password: "",
 
   imap: {
-    host: "mail.msrautomation.com",
+    host: "",
     port: 993,
     tls: true,
   },
 
   smtp: {
-    host: "mail.msrautomation.com",
+    host: "",
     port: 587,
     secure: false, 
   },
