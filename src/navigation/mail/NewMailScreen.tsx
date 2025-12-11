@@ -1,23 +1,27 @@
-import React, { useState, useEffect } from 'react'; 
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Image, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useCallback } from 'react'; 
+import { 
+    View, Text, TextInput, TouchableOpacity, StyleSheet, 
+    ScrollView, Image, ActivityIndicator, SafeAreaView, StatusBar 
+} from 'react-native';
+
+import { useAuth } from '../../contexts/AuthContext';
 
 const sendIconPng = require('../../../assets/sent.png'); 
 const attachIcon = require('../../../assets/attach.png');
+// Using a placeholder for a 'close' or 'cancel' icon if needed, 
+// but using a simple text button for cancellation here.
 
-const PRIMARY_BLUE = '#1e90ff';
-const ALERT_COLOR = '#dc3545';
-const SUCCESS_COLOR = '#28a745';
-const INFO_COLOR = '#17a2b8';
-const DISABLED_COLOR = '#ccc';
-const TEXT_COLOR = '#333';
-const LABEL_COLOR = '#888';
-const DIVIDER_COLOR = '#f0f0f0';
+const PRIMARY_BLUE = '#007AFF'; // Modern iOS/material blue
+const DISABLED_COLOR = '#b3d8ff'; // Lightened blue for disabled state
+const DIVIDER_COLOR = '#e0e0e0';
+const TEXT_COLOR = '#2c3e50'; // Dark text
+const PLACEHOLDER_COLOR = '#95a5a6';
 
-const MAIL_API_URL = 'https://aura-haustorial-elayne.ngrok-free.dev/device/mail/';
-const SEND_API_URL = 'https://aura-haustorial-elayne.ngrok-free.dev/device/send/';
+const MAIL_API_BASE_URL = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/mail/';
+const SEND_API_URL = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/send/';
 
-// Custom MessageBox Component
-const MessageBox = ({ message, type, isVisible }) => {
+// --- MessageBox Component (Updated Styles) ---
+const MessageBox = React.memo(({ message, type, isVisible }) => {
     if (!isVisible) return null;
 
     let boxStyle;
@@ -40,15 +44,30 @@ const MessageBox = ({ message, type, isVisible }) => {
             <Text style={styles.messageText}>{message}</Text>
         </View>
     );
-};
+});
 
-const NewMailScreen = ({ navigation }) => {
+
+const NewMailScreen = ({ navigation, route }) => {
+    const { user } = useAuth();
+    const senderEmail = user?.username; // Assuming username holds the email
+    
+    // Check for reply/forward params on load
+    const { replyTo, subject: routeSubject, originalBody, body: forwardBody } = route.params || {};
+
+    const formatOriginalBody = (text) => {
+        if (!text) return '';
+        // Add common email reply/forward delimiters
+        return `\n\n\n\n---------- Original Message ----------\n${text.split('\n').map(line => `> ${line}`).join('\n')}`;
+    };
+
+    const initialBody = originalBody ? formatOriginalBody(originalBody) : (forwardBody || '');
+
     const [formData, setFormData] = useState({
-        to: '',
+        to: replyTo || '', // Pre-fill 'to' if replying
         cc: '',
         bcc: '',
-        subject: '',
-        body: '',
+        subject: routeSubject || '', // Pre-fill subject if replying/forwarding
+        body: initialBody,
     });
     const [ccBccVisible, setCcBccVisible] = useState(false);
     const [status, setStatus] = useState({ text: '', type: '' }); 
@@ -57,10 +76,9 @@ const NewMailScreen = ({ navigation }) => {
     const updateField = (name, value) => {
         setFormData(prev => ({ ...prev, [name]: value }));
     };
-
+    
     const isSendDisabled = !formData.to.trim() || !formData.subject.trim() || !formData.body.trim() || sending;
 
-    // Clear status message after a few seconds
     useEffect(() => {
         if (status.text) {
             const timer = setTimeout(() => {
@@ -70,53 +88,59 @@ const NewMailScreen = ({ navigation }) => {
         }
     }, [status]);
 
-    // Fetch sender credentials from API
-    const fetchMailCredentials = async () => {
+    // Function to fetch SMTP credentials (moved out for clean use)
+    const fetchMailCredentials = useCallback(async (email) => {
+        if (!email) {
+            console.error('Error: Sender email is required for credential fetch.');
+            return null;
+        }
         try {
-            const response = await fetch(MAIL_API_URL);
+            const url = `${MAIL_API_BASE_URL}${encodeURIComponent(email)}/`;
+            console.log("Fetching sender credentials from:", url);
+            
+            const response = await fetch(url);
             const data = await response.json();
             
-            if (Array.isArray(data) && data.length > 0) {
-                return data[0];
-            }
-            return data;
+            if (data && data.username) return data;
+            if (Array.isArray(data) && data.length > 0 && data[0].username) return data[0];
+            
+            console.error('API returned valid response but no user data:', data);
+            return null;
+
         } catch (error) {
             console.error('Error fetching mail credentials:', error);
             return null;
         }
-    };
+    }, []);
 
     const handleSend = async () => {
         if (isSendDisabled) {
             setStatus({ text: 'Please fill in To, Subject, and Message Body.', type: 'error' });
             return;
         }
-
         setSending(true);
         setStatus({ text: 'Sending email via SMTP...', type: 'info' });
 
         try {
-            // Get sender credentials
-            const credentials = await fetchMailCredentials();
-            if (!credentials) {
-                setStatus({ text: 'Failed to fetch sender credentials.', type: 'error' });
+            const credentials = await fetchMailCredentials(senderEmail);
+
+            if (!credentials || !credentials.username) {
+                setStatus({ text: 'Failed to fetch sender credentials for sending.', type: 'error' });
                 setSending(false);
                 return;
             }
 
-            // Prepare email data for SMTP backend
             const emailData = {
-                from:"sales@msrautomation.com",
+                from: credentials.username, 
                 to: formData.to.trim(),
                 subject: formData.subject.trim(),
                 message: formData.body,
                 cc: formData.cc.trim() || '',
                 bcc: formData.bcc.trim() || '',
             };
-
-            console.log('Sending email via SMTP backend:', emailData);
-
-            // Send email via SMTP backend API
+            
+            console.log('Sending email data to SMTP backend:', emailData);
+            
             const response = await fetch(SEND_API_URL, {
                 method: 'POST',
                 headers: {
@@ -124,30 +148,26 @@ const NewMailScreen = ({ navigation }) => {
                 },
                 body: JSON.stringify(emailData),
             });
-
+            
             if (!response.ok) {
                 const errorText = await response.text();
                 console.error('SMTP API error:', response.status, errorText);
                 throw new Error(`Email API error: ${response.status}`);
             }
-
-            const result = await response.json();
-            console.log('Email sent successfully via SMTP:', result);
-
-            setStatus({ text: `Email successfully sent to ${formData.to}!`, type: 'success' });
             
-            // Clear form after successful send
+            // Assume success if no error is thrown
+            setStatus({ text: `Email successfully sent to ${formData.to}!`, type: 'success' });
+
+            // Clear form and navigate back after success
             setTimeout(() => {
-                setFormData({ to: '', cc: '', bcc: '', subject: '', body: '' });
-                setCcBccVisible(false);
                 navigation.goBack();
             }, 1500);
-
+            
         } catch (error) {
             console.error('Failed to send email via SMTP:', error);
-            setStatus({ 
-                text: 'Failed to send email via SMTP. Please try again.', 
-                type: 'error' 
+            setStatus({
+                text: 'Failed to send email. Check network or server logs.',
+                type: 'error'
             });
         } finally {
             setSending(false);
@@ -157,19 +177,53 @@ const NewMailScreen = ({ navigation }) => {
     const handleAttach = () => {
         setStatus({ text: 'Attachment feature coming soon!', type: 'info' });
     };
+    
+    const handleCancel = () => {
+        navigation.goBack();
+    };
 
+    // --- UI RENDER ---
     return (
-        <View style={styles.fullScreenContainer}>
+        <SafeAreaView style={styles.safeArea}>
+            <StatusBar barStyle="dark-content" backgroundColor="#fff" />
             <MessageBox message={status.text} type={status.type} isVisible={!!status.text} />
 
+            {/* Header with Cancel and Send Button */}
+            <View style={styles.header}>
+                <TouchableOpacity onPress={handleCancel} style={styles.headerButton} disabled={sending}>
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+
+              
+
+                <TouchableOpacity 
+                    onPress={handleSend} 
+                    style={[styles.headerButton, styles.sendButton, isSendDisabled && styles.sendButtonDisabled]}
+                    disabled={isSendDisabled}
+                >
+                    {sending ? (
+                        <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                        <Text style={styles.sendButtonText}>Send</Text>
+                    )}
+                </TouchableOpacity>
+            </View>
+
             <ScrollView style={styles.container}>
-                {/* To: Field */}
+                
+                {/* From Field (Static) */}
                 <View style={styles.inputGroup}>
-                    <Text style={styles.label}>To:</Text>
+                    <Text style={styles.staticLabel}>From: </Text>
+                    <Text style={styles.staticInputText}>{senderEmail || 'loading...'}</Text>
+                </View>
+                <View style={styles.divider} />
+
+                {/* To Field */}
+                <View style={styles.inputGroup}>
                     <TextInput 
                         style={styles.input} 
-                        placeholder="Recipients" 
-                        placeholderTextColor="#999"
+                        placeholder="To:" 
+                        placeholderTextColor={PLACEHOLDER_COLOR}
                         value={formData.to}
                         onChangeText={(text) => updateField('to', text)}
                         keyboardType="email-address"
@@ -181,19 +235,20 @@ const NewMailScreen = ({ navigation }) => {
                         style={styles.ccBccToggleWrapper}
                         disabled={sending}
                     >
-                        <Text style={styles.ccBccToggle}>Cc/Bcc</Text>
+                        <Text style={styles.ccBccToggle}>{ccBccVisible ? '▲' : 'Cc/Bcc'}</Text>
                     </TouchableOpacity>
                 </View>
+                <View style={styles.divider} />
 
-                {/* Cc/Bcc Fields */}
+
+                {/* Cc/Bcc Fields (Conditional) */}
                 {ccBccVisible && (
                     <>
                         <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Cc:</Text>
                             <TextInput 
                                 style={styles.input} 
-                                placeholder="Carbon Copy"
-                                placeholderTextColor="#999"
+                                placeholder="Cc:"
+                                placeholderTextColor={PLACEHOLDER_COLOR}
                                 value={formData.cc} 
                                 onChangeText={(text) => updateField('cc', text)}
                                 keyboardType="email-address"
@@ -201,12 +256,12 @@ const NewMailScreen = ({ navigation }) => {
                                 editable={!sending}
                             />
                         </View>
+                        <View style={styles.divider} />
                         <View style={styles.inputGroup}>
-                            <Text style={styles.label}>Bcc:</Text>
                             <TextInput 
                                 style={styles.input} 
-                                placeholder="Blind Carbon Copy"
-                                placeholderTextColor="#999"
+                                placeholder="Bcc:"
+                                placeholderTextColor={PLACEHOLDER_COLOR}
                                 value={formData.bcc} 
                                 onChangeText={(text) => updateField('bcc', text)}
                                 keyboardType="email-address"
@@ -214,29 +269,28 @@ const NewMailScreen = ({ navigation }) => {
                                 editable={!sending}
                             />
                         </View>
+                        <View style={styles.divider} />
                     </>
                 )}
-
-                {/* Subject: Field */}
+                
+                {/* Subject Field */}
                 <View style={styles.inputGroup}> 
-                    <Text style={styles.label}>Subject:</Text>
                     <TextInput 
                         style={[styles.input, styles.subjectInput]} 
                         placeholder="Subject"
-                        placeholderTextColor="#999"
+                        placeholderTextColor={PLACEHOLDER_COLOR}
                         value={formData.subject}
                         onChangeText={(text) => updateField('subject', text)}
                         editable={!sending}
                     />
                 </View>
+                <View style={styles.divider} />
                 
-                <View style={styles.subjectDivider} />
-                
-                {/* Message Body */}
+                {/* Body Input */}
                 <TextInput
                     style={styles.bodyInput}
-                    placeholder="Message..."
-                    placeholderTextColor="#999"
+                    placeholder="Compose email..."
+                    placeholderTextColor={PLACEHOLDER_COLOR}
                     multiline
                     textAlignVertical="top"
                     value={formData.body}
@@ -244,43 +298,67 @@ const NewMailScreen = ({ navigation }) => {
                     editable={!sending}
                 />
             </ScrollView>
-
-            {/* Footer / Action Bar */}
-            <View style={styles.footer}>
-                <View style={styles.iconBar}>
-                    <TouchableOpacity 
-                        onPress={handleAttach} 
-                        style={styles.footerIcon}
-                        disabled={sending}
-                    >
-                        <Image source={attachIcon} style={styles.footerIconImage} />
-                    </TouchableOpacity>
-                </View>
-                
+            
+            {/* Minimalist Bottom Bar for Attachments */}
+            {/* <View style={styles.bottomBar}>
                 <TouchableOpacity 
-                    onPress={handleSend} 
-                    style={[styles.sendButton, isSendDisabled && styles.sendButtonDisabled]}
-                    disabled={isSendDisabled}
+                    onPress={handleAttach} 
+                    style={styles.bottomIcon}
+                    disabled={sending}
                 >
-                    {sending ? (
-                        <ActivityIndicator color="#fff" size="small" />
-                    ) : (
-                        <>
-                            <Image source={sendIconPng} style={styles.sendIcon} /> 
-                            <Text style={styles.sendButtonText}>Send</Text>
-                        </>
-                    )}
+                    <Image source={attachIcon} style={styles.bottomIconImage} />
                 </TouchableOpacity>
-            </View>
-        </View>
+             
+            </View> */}
+        </SafeAreaView>
     );
 };
 
+// --- Styles (Updated) ---
 const styles = StyleSheet.create({
-    fullScreenContainer: {
+    safeArea: {
         flex: 1,
         backgroundColor: '#fff',
     },
+    // --- Header ---
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 15,
+        paddingVertical: 10,
+        backgroundColor: '#fff',
+        borderBottomWidth: 1,
+        borderBottomColor: DIVIDER_COLOR,
+    },
+    headerButton: {
+        paddingVertical: 5,
+        paddingHorizontal: 10,
+    },
+    cancelButtonText: {
+        color: PRIMARY_BLUE,
+        fontSize: 16,
+    },
+    headerTitle: {
+        fontSize: 17,
+        fontWeight: '600',
+        color: TEXT_COLOR,
+    },
+    sendButton: {
+        backgroundColor: PRIMARY_BLUE,
+        borderRadius: 20,
+        minWidth: 70,
+        alignItems: 'center',
+    },
+    sendButtonDisabled: {
+        backgroundColor: DISABLED_COLOR,
+    },
+    sendButtonText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    // --- Message Box (Kept Floating) ---
     messageBox: {
         position: 'absolute',
         top: 0,
@@ -291,20 +369,15 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
-    messageBoxError: {
-        backgroundColor: ALERT_COLOR, 
-    },
-    messageBoxSuccess: {
-        backgroundColor: SUCCESS_COLOR, 
-    },
-    messageBoxInfo: {
-        backgroundColor: INFO_COLOR, 
-    },
+    messageBoxError: { backgroundColor: '#e74c3c' }, 
+    messageBoxSuccess: { backgroundColor: '#2ecc71' },
+    messageBoxInfo: { backgroundColor: '#3498db' },
     messageText: {
         color: '#fff',
         fontWeight: '600',
         fontSize: 15,
     },
+    // --- Content ---
     container: {
         flex: 1,
         paddingHorizontal: 15,
@@ -312,22 +385,26 @@ const styles = StyleSheet.create({
     inputGroup: {
         flexDirection: 'row',
         alignItems: 'center',
-        borderBottomColor: DIVIDER_COLOR, 
+        minHeight: 48,
         paddingVertical: 5,
-        minHeight: 45,
     },
-    subjectDivider: {
+    divider: {
         height: 1,
         backgroundColor: DIVIDER_COLOR,
-        marginVertical: 5,
-        marginHorizontal: 0,
     },
-    label: {
-        width: 70, 
+    // Static 'From' display
+    staticLabel: {
         fontSize: 16,
-        fontWeight: '500',
-        color: LABEL_COLOR, 
+        color: PLACEHOLDER_COLOR,
+        width: 60, // Align with 'To:' placeholder start
     },
+    staticInputText: {
+        flex: 1,
+        fontSize: 16,
+        color: TEXT_COLOR,
+        fontWeight: '500',
+    },
+    // Dynamic Input fields
     input: {
         flex: 1,
         height: 40,
@@ -337,13 +414,10 @@ const styles = StyleSheet.create({
     },
     subjectInput: {
         fontWeight: '600', 
-        fontSize: 17,
     },
     ccBccToggleWrapper: {
-        position: 'absolute',
-        right: 0,
-        top: 10,
-        padding: 5, 
+        paddingVertical: 5,
+        paddingLeft: 10,
     },
     ccBccToggle: {
         color: PRIMARY_BLUE,
@@ -354,59 +428,29 @@ const styles = StyleSheet.create({
         flexGrow: 1,
         minHeight: 300,
         fontSize: 16,
-        padding: 10,
-        paddingHorizontal: 0, 
-        marginTop: 10,
-        borderWidth: 0, 
+        paddingTop: 15, 
+        paddingHorizontal: 0,
         color: TEXT_COLOR,
     },
-    footer: {
+    // --- Bottom Action Bar ---
+    bottomBar: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
         paddingHorizontal: 15,
-        paddingVertical: 8,
+        paddingVertical: 10,
         borderTopWidth: 1,
         borderTopColor: DIVIDER_COLOR,
-        backgroundColor: '#fff', 
+        backgroundColor: '#fff',
     },
-    iconBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    footerIcon: {
+    bottomIcon: {
         marginRight: 15,
+        padding: 5, // Tappable area
     },
-    footerIconImage: {
+    bottomIconImage: {
         width: 24, 
         height: 24,
         resizeMode: 'contain',
-        tintColor: LABEL_COLOR, 
-    },
-    sendButton: {
-        backgroundColor: PRIMARY_BLUE, 
-        borderRadius: 20,
-        paddingVertical: 8,
-        paddingHorizontal: 20,
-        flexDirection: 'row', 
-        alignItems: 'center', 
-        justifyContent: 'center',
-        minWidth: 80,
-    },
-    sendButtonDisabled: {
-        backgroundColor: DISABLED_COLOR, 
-    },
-    sendIcon: {
-        width: 18, 
-        height: 18,
-        resizeMode: 'contain',
-        tintColor: '#fff', 
-        marginRight: 5, 
-    },
-    sendButtonText: {
-        color: '#fff',
-        fontSize: 16,
-        fontWeight: '600',
+        tintColor: PRIMARY_BLUE, 
     },
 });
 

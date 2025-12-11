@@ -10,6 +10,8 @@ import TrashScreen from './TrashScreen';
 import GroupsScreen from './GroupsScreen';
 import MailDetailScreen from './MailDetails';
 import SentDetails from './SentDetails';
+import { AuthProvider } from '../../contexts/AuthContext';
+import SpamDetailsScreen from './SpamDetails';
 
 const MailStack = createNativeStackNavigator();
 
@@ -91,7 +93,17 @@ const MailStackNavigator = () => {
         }}
  />
 
+  <MailStack.Screen 
+        name="SpamDetails" 
+        component={SpamDetailsScreen} 
+        options={{ 
+    
+        }}
+ />
+
     </MailStack.Navigator>
+
+    
   );
 };
 

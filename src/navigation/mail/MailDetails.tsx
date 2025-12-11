@@ -7,31 +7,49 @@ import {
     TouchableOpacity,
     Image,
     SafeAreaView,
-    StatusBar, 
+    StatusBar,
+    // Using Ionicons or similar libraries is recommended in production, 
+    // but using a placeholder for the back icon here.
 } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 
-// Assuming you have a back arrow icon in your assets, using a generic placeholder if 'back' isn't available
+// --- ICON ASSETS ---
+// Keeping icons for reply/forward/back only.
 const ICON_ASSETS = {
-    back: require('../../../assets/back.png'), // Placeholder for back arrow
-    starFilled: require('../../../assets/star_out.png'),
-    starOutline: require('../../../assets/fav.png'),
+    // Assuming a simple visual for 'back' is available. 
+    // Using a chevron placeholder as it's common in modern mobile UIs.
+    back: require('../../../assets/back.png'), 
     reply: require('../../../assets/reply.png'), 
     forward: require('../../../assets/forward.png'), 
-    delete: require('../../../assets/trash.png'), 
+};
+
+// --- UTILITY FUNCTIONS ---
+const formatDate = (dateString) => {
+    if (!dateString) return 'Unknown date';
+    
+    try {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', {
+            weekday: 'short',
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true,
+        });
+    } catch (error) {
+        return dateString;
+    }
 };
 
 const MailDetailScreen = () => {
     const navigation = useNavigation();
     const route = useRoute();
-    const { mail } = route.params;
+    // Assuming mail object structure remains consistent: { subject, sender, senderEmail, fullData: { text, date, attachments, ... } }
+    const { mail } = route.params; 
 
-    const [isStarred, setIsStarred] = useState(mail.isStarred || false);
-
-    const toggleStar = () => {
-        setIsStarred(!isStarred);
-        // TODO: Call API to update starred status on server
-    };
+    // Removed isStarred state and toggleStar function as they are no longer used in the UI.
 
     const handleReply = () => {
         navigation.navigate('NewMail', {
@@ -50,55 +68,29 @@ const MailDetailScreen = () => {
         });
     };
 
-    const handleDelete = () => {
-        // TODO: Implement delete functionality
-        navigation.goBack();
-    };
-
-    const formatDate = (dateString) => {
-        if (!dateString) return 'Unknown date';
-        
-        try {
-            const date = new Date(dateString);
-            return date.toLocaleDateString('en-US', {
-                weekday: 'short',
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit',
-                hour12: true,
-            });
-        } catch (error) {
-            return dateString;
-        }
-    };
+    // Removed handleDelete function as it is no longer used in the UI.
 
     // Determine the main content for the body
     const emailContent = mail.fullData?.text || 'No content available';
+
+    // Helper function to get avatar color (assuming you have this utility elsewhere, otherwise it defaults)
+    const getAvatarColor = (name) => {
+        if (!name) return '#bdc3c7';
+        const charCode = name.charCodeAt(0);
+        const colors = ['#2980b9', '#27ae60', '#8e44ad', '#f39c12', '#c0392b'];
+        return colors[charCode % colors.length];
+    };
 
     return (
         <SafeAreaView style={styles.container}>
             <StatusBar barStyle="dark-content" backgroundColor="#fff" />
             
-            {/* Header (Top Bar) */}
+            {/* Header (Top Bar) - Clean and Minimal */}
             <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconButton}>
-                    
-                </TouchableOpacity>
+               
                 
-                <View style={styles.headerActions}> 
-                    <TouchableOpacity onPress={toggleStar} style={styles.iconButton}>
-                        <Image
-                            source={isStarred ? ICON_ASSETS.starFilled : ICON_ASSETS.starOutline}
-                            style={[styles.headerIcon, { tintColor: isStarred ? '#FFC107' : '#95a5a6' }]}
-                        />
-                    </TouchableOpacity>
-                    
-                    <TouchableOpacity onPress={handleDelete} style={styles.iconButton}>
-                        <Image source={ICON_ASSETS.delete} style={styles.headerIcon} />
-                    </TouchableOpacity>
-                </View>
+                {/* No actions (star/delete) in the header now */}
+                
             </View>
 
             <ScrollView style={styles.content}>
@@ -111,28 +103,27 @@ const MailDetailScreen = () => {
                     
                     {/* Top Row: Avatar, Name, Email */}
                     <View style={styles.senderHeader}>
-                        <View style={styles.avatar}>
+                        <View style={[styles.avatar, { backgroundColor: getAvatarColor(mail.sender) }]}>
                             <Text style={styles.avatarText}>
                                 {mail.sender ? mail.sender.charAt(0).toUpperCase() : '?'}
                             </Text>
                         </View>
                         
                         <View style={styles.senderInfo}>
-                            <Text style={styles.senderName}>{mail.sender || 'Unknown Sender'}</Text>
-                            {/* Display email address and recipient info */}
-                            <Text style={styles.recipientText}>to Me</Text> 
-                            <Text style={styles.emailText}>{`(${mail.senderEmail})`}</Text>
+                            <Text style={styles.senderName} numberOfLines={1}>{mail.sender || 'Unknown Sender'}</Text>
+                            <View style={styles.recipientContainer}>
+                                <Text style={styles.recipientText}>to Me</Text> 
+                                <Text style={styles.emailText} numberOfLines={1}>{` <${mail.senderEmail}>`}</Text>
+                            </View>
                         </View>
+                        {/* Date/Time aligned right */}
+                        <Text style={styles.date}>{formatDate(mail.fullData?.date)}</Text>
                     </View>
-
-                    {/* Date/Time (Moved inside the card for better visual grouping) */}
-                    <Text style={styles.date}>{formatDate(mail.fullData?.date)}</Text>
                 </View>
 
                 {/* Email Body */}
                 <View style={styles.bodyContainer}>
                     <Text style={styles.bodyText}>
-                        {/* 🌟 CHANGED: Only show fullData.text or 'No content available' 🌟 */}
                         {emailContent}
                     </Text>
                 </View>
@@ -143,7 +134,7 @@ const MailDetailScreen = () => {
                         <Text style={styles.attachmentsTitle}>Attachments ({mail.fullData.attachments.length}):</Text>
                         {mail.fullData.attachments.map((attachment, index) => (
                             <TouchableOpacity key={index} style={styles.attachmentItem}>
-                                <Text style={styles.attachmentName}>{attachment.filename}</Text>
+                                <Text style={styles.attachmentName} numberOfLines={1}>{attachment.filename}</Text>
                                 <Text style={styles.attachmentSize}>1.2 MB</Text> {/* Placeholder for size */}
                             </TouchableOpacity>
                         ))}
@@ -151,15 +142,15 @@ const MailDetailScreen = () => {
                 )}
             </ScrollView>
 
-            {/* Floating Action Bar */}
+            {/* Floating Action Bar (Bottom) */}
             <View style={styles.actionBar}>
                 <TouchableOpacity style={styles.actionButton} onPress={handleReply}>
-                    <Image source={ICON_ASSETS.reply} style={[styles.actionButtonIcon, { tintColor: '#007bff' }]} />
+                    <Image source={ICON_ASSETS.reply} style={[styles.actionButtonIcon]} />
                     <Text style={styles.actionButtonText}>Reply</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity style={styles.actionButton} onPress={handleForward}>
-                    <Image source={ICON_ASSETS.forward} style={[styles.actionButtonIcon, { tintColor: '#007bff' }]} />
+                    <Image source={ICON_ASSETS.forward} style={[styles.actionButtonIcon]} />
                     <Text style={styles.actionButtonText}>Forward</Text>
                 </TouchableOpacity>
             </View>
@@ -170,30 +161,36 @@ const MailDetailScreen = () => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#f8f9fa', // Light gray background
+        backgroundColor: '#fff', // Pure white background for a clean look
     },
     // --- Header ---
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 10,
+        justifyContent: 'flex-start', // Start aligned
+        paddingHorizontal: 15,
         paddingVertical: 10,
         backgroundColor: '#fff',
-        borderBottomWidth: 1,
-        borderBottomColor: '#f0f0f0',
+        borderBottomWidth: 0, // Removed border for floating look
+        minHeight: 50,
     },
     headerIcon: {
-        width: 20,
-        height: 20,
-        tintColor: '#34495e',
+        width: 24, // Slightly larger icon
+        height: 24,
+        tintColor: '#2c3e50', // Darker tint
     },
     iconButton: {
-        padding: 8,
+        padding: 5,
+        marginRight: 10,
     },
     headerActions: {
-        flexDirection: 'row',
-        alignItems: 'center',
+        flex: 1, // Take up remaining space
+        alignItems: 'flex-start',
+    },
+    folderText: {
+        fontSize: 16,
+        fontWeight: '500',
+        color: '#7f8c8d',
     },
     // --- Content ---
     content: {
@@ -201,92 +198,80 @@ const styles = StyleSheet.create({
         paddingHorizontal: 15,
     },
     subject: {
-        fontSize: 24,
-        fontWeight: '800', // Heavy weight for prominence
+        fontSize: 26,
+        fontWeight: '900', // Very bold
         color: '#2c3e50',
-        marginTop: 20,
+        marginTop: 10,
         marginBottom: 20,
     },
-    // --- Info Card (New) ---
+    // --- Info Card ---
     infoCard: {
+        marginBottom: 10,
         backgroundColor: '#fff',
-        borderRadius: 10,
-        padding: 15,
-        marginBottom: 20,
-        borderWidth: 1,
-        borderColor: '#f0f0f0',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 1 },
-        shadowOpacity: 0.05,
-        shadowRadius: 3,
-        elevation: 1,
     },
     senderHeader: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 10,
+        justifyContent: 'space-between',
     },
     avatar: {
-        width: 44, // Slightly larger avatar
-        height: 44,
-        borderRadius: 22,
-        backgroundColor: '#007bff',
+        width: 48, 
+        height: 48,
+        borderRadius: 24,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 15,
     },
     avatarText: {
         color: '#fff',
-        fontSize: 20,
-        fontWeight: '700',
+        fontSize: 22,
+        fontWeight: '600',
     },
     senderInfo: {
         flex: 1,
+        marginRight: 10,
+        justifyContent: 'center',
     },
     senderName: {
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: '700',
-        color: '#333',
-        marginBottom: 2,
+        color: '#34495e',
+    },
+    recipientContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
     },
     recipientText: {
-        fontSize: 14,
-        color: '#666',
-        marginRight: 5,
-        display: 'inline',
+        fontSize: 13,
+        color: '#7f8c8d',
+        marginRight: 2,
     },
     emailText: {
-        fontSize: 14,
+        fontSize: 13,
         color: '#95a5a6',
-        display: 'inline',
     },
     date: {
-        fontSize: 13,
-        color: '#999',
-        textAlign: 'right', // Align date to the right inside the card
-        paddingTop: 5,
-        borderTopWidth: 1,
-        borderTopColor: '#f7f7f7',
+        fontSize: 12,
+        color: '#95a5a6',
+        alignSelf: 'flex-start',
+        marginTop: 4,
     },
     // --- Body ---
     bodyContainer: {
-        backgroundColor: '#fff',
-        padding: 15,
-        borderRadius: 10,
+        paddingVertical: 15,
         marginBottom: 20,
-        // Add a subtle border to separate from the background
-        borderWidth: 1,
-        borderColor: '#f0f0f0', 
+        borderTopWidth: 1,
+        borderTopColor: '#ecf0f1', // Light separator
     },
     bodyText: {
         fontSize: 16,
-        lineHeight: 25,
-        color: '#34495e',
+        lineHeight: 26,
+        color: '#2c3e50',
     },
     // --- Attachments ---
     attachmentsSection: {
         marginBottom: 30,
-        paddingHorizontal: 5,
+        paddingHorizontal: 0,
     },
     attachmentsTitle: {
         fontSize: 16,
@@ -298,44 +283,53 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        padding: 12,
-        backgroundColor: '#ecf0f1', // Light background for attachment item
-        borderRadius: 8,
+        padding: 15,
+        backgroundColor: '#f8f9fa', // Very light background
+        borderRadius: 10,
         marginBottom: 8,
+        borderWidth: 1,
+        borderColor: '#ecf0f1',
     },
     attachmentName: {
         fontSize: 14,
-        color: '#007bff',
+        color: '#34495e',
         fontWeight: '500',
     },
     attachmentSize: {
         fontSize: 13,
-        color: '#7f8c8d',
+        color: '#95a5a6',
     },
     // --- Action Bar (Floating) ---
     actionBar: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
+        justifyContent: 'space-around',
         paddingVertical: 10,
         paddingHorizontal: 15,
         backgroundColor: '#fff',
         borderTopWidth: 1,
-        borderTopColor: '#f0f0f0',
+        borderTopColor: '#ecf0f1',
+        // Subtle shadow/elevation for a floating effect
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -1 },
+        shadowOpacity: 0.05,
+        shadowRadius: 2,
+        elevation: 5,
     },
     actionButton: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingVertical: 12,
-        paddingHorizontal: 25,
-        backgroundColor: '#ecf0f1', // Light background for less aggressive buttons
-        borderRadius: 25, // Pill shape
-        flex: 0.48,
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        backgroundColor: '#e6f0ff', // Very light blue background for contrast
+        borderRadius: 25, 
+        flex: 0.45,
         justifyContent: 'center',
     },
     actionButtonIcon: {
-        width: 18,
-        height: 18,
+        width: 20,
+        height: 20,
         marginRight: 8,
+        tintColor: '#007bff', // Primary blue color
     },
     actionButtonText: {
         color: '#007bff',

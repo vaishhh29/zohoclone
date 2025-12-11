@@ -1,64 +1,17 @@
-// src/screens/Auth/LoginScreen.tsx
 import React, { useState } from 'react';
-import { 
-  View, Text, TextInput, TouchableOpacity, StyleSheet, 
-  SafeAreaView, KeyboardAvoidingView, Platform, Alert 
+import {
+  View, Text, TextInput, TouchableOpacity, StyleSheet,
+  SafeAreaView, KeyboardAvoidingView, Platform, Alert, Image, ActivityIndicator
 } from 'react-native';
 
-const MAIL_API_URL = 'https://aura-haustorial-elayne.ngrok-free.dev/device/mail/';
+const LOGIN_API = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/mail/';
 
-const LoginScreen = ({ navigation, onAuthSuccess }) => {
-  const [email, setEmail] = useState('');
+// Pass onAuthSuccess (from context) instead of navigation props
+const LoginScreen = ({ route, onAuthSuccess }) => { 
+  const [email, setEmail] = useState(route.params?.username || '');
   const [password, setPassword] = useState('');
+  const [secure, setSecure] = useState(true);
   const [loading, setLoading] = useState(false);
-
-  // Fetch credentials from API
-  const fetchMailCredentials = async () => {
-    try {
-      const response = await fetch(MAIL_API_URL);
-      const data = await response.json();
-      
-      // API returns an array, get the first item
-      if (Array.isArray(data) && data.length > 0) {
-        return data[0]; // { username, password, IMAP_server, SMTP_server }
-      }
-      
-      return data; // In case API format changes to return object directly
-    } catch (error) {
-      console.error('Error fetching mail credentials:', error);
-      return null;
-    }
-  };
-
-  // Send test email using backend API
-  const sendTestEmail = async (credentials) => {
-    try {
-      const response = await fetch(MAIL_API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          to: credentials.username, // send test email to self
-          subject: 'Login Test Email',
-          body: '<h1>Login Successful!</h1><p>This is a test email sent from ZohoClone Mail app.</p>',
-          from: credentials.username,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Email API error: ${response.status}`);
-      }
-
-      const result = await response.json();
-      console.log('Test email sent successfully:', result);
-      return result;
-    } catch (error) {
-      console.error('Failed to send test email:', error);
-      // Don't throw - we don't want email failure to block login
-      return null;
-    }
-  };
 
   const handleLogin = async () => {
     if (!email || !password) {
@@ -69,89 +22,106 @@ const LoginScreen = ({ navigation, onAuthSuccess }) => {
     setLoading(true);
 
     try {
-      const credentials = await fetchMailCredentials();
-      if (!credentials) {
-        Alert.alert('Error', 'Failed to fetch mail credentials.');
-        setLoading(false);
+      const username = email.trim();
+      const url = `${LOGIN_API}${encodeURIComponent(username)}/`;
+
+      console.log("🔵 LOGIN URL:", url);
+
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      if (!response.ok) {
+        const err = await response.text();
+        console.log("❌ Login API Error:", err);
+        Alert.alert('Login failed', 'Invalid credentials or server error.');
         return;
       }
 
-      // Debug: Log the credentials to see what we're comparing
-      console.log('API Credentials:', credentials);
-      console.log('Input Email:', email.trim());
-      console.log('Input Password:', password);
-      console.log('API Username:', credentials.username);
-      console.log('API Password:', credentials.password);
+      const result = await response.json();
+      console.log("✅ Login Success:", result);
 
-      // Check if user input matches API credentials (trim whitespace)
-      const emailMatch = email.trim().toLowerCase() === credentials.username.toLowerCase();
-      const passwordMatch = password === credentials.password;
+      Alert.alert('Success', `Logged in as ${username}!`);
 
-      console.log('Email Match:', emailMatch);
-      console.log('Password Match:', passwordMatch);
-
-      if (emailMatch && passwordMatch) {
-        Alert.alert('Success', 'Logged in successfully!');
-        
-        // Optional: send test email (non-blocking)
-        sendTestEmail(credentials);
-
-        onAuthSuccess(); // navigate to mailbox screen
-      } else {
-        Alert.alert(
-          'Error', 
-          `Invalid email or password.\nEmail match: ${emailMatch}\nPassword match: ${passwordMatch}`
-        );
-      }
+      // 🛑 CRITICAL CHANGE: Update global state instead of manual navigation
+      // The root navigator will automatically switch the screen.
+      onAuthSuccess?.({
+        username: result.username,
+        // You can pass the full credentials here if needed for API calls
+        // credentials: { imap: result.IMAP_server, smtp: result.SMTP_server, password: password }
+      });
+      
     } catch (error) {
-      console.error('Login error:', error);
-      Alert.alert('Error', 'An error occurred during login. Please try again.');
+      console.error("❌ Login error:", error);
+      Alert.alert('Error', 'Network or server error.');
     } finally {
       setLoading(false);
     }
   };
-
+  
+  // NOTE: You need the 'navigation' prop if you want to navigate to 'Signup'
+  // I've kept it here, assuming the AuthStack provides it.
+  // const navigation = useNavigation(); // If you need navigation for signup
+  
   return (
     <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView 
-        style={styles.container} 
+      <KeyboardAvoidingView
+        style={styles.container}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <Text style={styles.title}>ZohoClone Mail</Text>
-        <Text style={styles.subtitle}>Sign in to continue</Text>
+        <Text style={styles.title}>LOGIN</Text>
+        <Text style={styles.subtitle}>Secure Login</Text>
 
+        {/* Email */}
         <TextInput
           style={styles.input}
-          placeholder="Email"
-          placeholderTextColor="#999"
+          placeholder="Email / Username"
+          placeholderTextColor="#777"
           value={email}
           onChangeText={setEmail}
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        <TextInput
-          style={styles.input}
-          placeholder="Password"
-          placeholderTextColor="#999"
-          value={password}
-          onChangeText={setPassword}
-          secureTextEntry
-        />
 
-        <TouchableOpacity 
-          style={[styles.loginButton, loading && {opacity: 0.6}]} 
+        {/* Password */}
+        <View style={styles.passwordWrapper}>
+          <TextInput
+            style={styles.passwordInput}
+            placeholder="Password"
+            placeholderTextColor="#777"
+            secureTextEntry={secure}
+            value={password}
+            onChangeText={setPassword}
+          />
+          <TouchableOpacity onPress={() => setSecure(!secure)}>
+            <Image
+              source={require('../../assets/hide.png')}
+              style={[styles.eyeIcon, !secure && { tintColor: '#007bff' }]}
+            />
+          </TouchableOpacity>
+        </View>
+
+        {/* Login Button */}
+        <TouchableOpacity
+          style={[styles.loginButton, loading && { opacity: 0.6 }]}
           onPress={handleLogin}
           disabled={loading}
         >
-          <Text style={styles.buttonText}>{loading ? 'Logging in...' : 'Login'}</Text>
+          {loading
+            ? <ActivityIndicator color="#fff" />
+            : <Text style={styles.buttonText}>Login</Text>
+          }
         </TouchableOpacity>
 
-        <TouchableOpacity 
+        {/* Switch to Signup */}
+        {/* You need 'navigation' prop passed to LoginScreen for this to work */}
+        <TouchableOpacity
           style={styles.switchButton}
-          onPress={() => navigation.navigate('Signup')}
+          // onPress={() => navigation.navigate('Signup')} 
         >
           <Text style={styles.switchText}>
-            Don't have an account? <Text style={styles.linkText}>Sign up</Text>
+            Don’t have an account? <Text style={styles.linkText}>Sign Up</Text>
           </Text>
         </TouchableOpacity>
       </KeyboardAvoidingView>
@@ -160,31 +130,19 @@ const LoginScreen = ({ navigation, onAuthSuccess }) => {
 };
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#fff' },
-  container: { flex: 1, justifyContent: 'center', padding: 24 },
-  title: { fontSize: 32, fontWeight: '700', color: '#007bff', marginBottom: 8, textAlign: 'center' },
-  subtitle: { fontSize: 16, color: '#666', marginBottom: 40, textAlign: 'center' },
-  input: { 
-    height: 50, 
-    borderColor: '#ddd', 
-    borderWidth: 1, 
-    borderRadius: 8, 
-    paddingHorizontal: 15, 
-    marginBottom: 15, 
-    fontSize: 16, 
-    color: '#000' 
-  },
-  loginButton: { 
-    backgroundColor: '#007bff', 
-    padding: 15, 
-    borderRadius: 8, 
-    alignItems: 'center', 
-    marginTop: 10 
-  },
+  safeArea: { flex: 1, backgroundColor: '#f7f9fc' },
+  container: { flex: 1, justifyContent: 'center', padding: 28 },
+  title: { fontSize: 34, fontWeight: '800', color: '#007bff', textAlign: 'center', marginBottom: 6 },
+  subtitle: { fontSize: 17, color: '#444', textAlign: 'center', marginBottom: 35 },
+  input: { height: 52, borderColor: '#ddd', borderWidth: 1, borderRadius: 10, paddingHorizontal: 16, marginBottom: 18, backgroundColor: '#fff', fontSize: 16, color: '#000' },
+  passwordWrapper: { flexDirection: 'row', alignItems: 'center', borderColor: '#ddd', borderWidth: 1, borderRadius: 10, backgroundColor: '#fff', height: 52, paddingHorizontal: 12, marginBottom: 18 },
+  passwordInput: { flex: 1, fontSize: 16, color: '#000', paddingHorizontal: 4 },
+  eyeIcon: { width: 24, height: 24, tintColor: '#777' },
+  loginButton: { backgroundColor: '#007bff', padding: 15, borderRadius: 10, alignItems: 'center', marginTop: 10, elevation: 3 },
   buttonText: { color: '#fff', fontSize: 18, fontWeight: '600' },
-  switchButton: { marginTop: 20, padding: 10, alignSelf: 'center' },
-  switchText: { fontSize: 14, color: '#666' },
-  linkText: { color: '#007bff', fontWeight: '600' }
+  switchButton: { marginTop: 25, alignSelf: 'center' },
+  switchText: { fontSize: 14, color: '#555' },
+  linkText: { color: '#007bff', fontWeight: '600' },
 });
 
 export default LoginScreen;
