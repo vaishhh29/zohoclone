@@ -13,7 +13,7 @@ const ICON_ASSETS = {
     compose: require('../../../assets/writing.png'),
 };
 
-const INBOX_API_URL = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/inbox/';
+const INBOX_API_URL = 'https://api.codingboss.in/device/inbox/';
 
 // 🟢 SPAM FILTERING RULE DEFINITION
 const SPAM_KEYWORDS = [

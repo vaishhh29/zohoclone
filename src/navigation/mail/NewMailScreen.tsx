@@ -17,8 +17,8 @@ const DIVIDER_COLOR = '#e0e0e0';
 const TEXT_COLOR = '#2c3e50'; // Dark text
 const PLACEHOLDER_COLOR = '#95a5a6';
 
-const MAIL_API_BASE_URL = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/mail/';
-const SEND_API_URL = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/send/';
+const MAIL_API_BASE_URL = 'https://api.codingboss.in/device/mail/';
+const SEND_API_URL = 'https://api.codingboss.in/device/send/';
 
 // --- MessageBox Component (Updated Styles) ---
 const MessageBox = React.memo(({ message, type, isVisible }) => {

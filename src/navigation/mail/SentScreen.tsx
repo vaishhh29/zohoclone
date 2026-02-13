@@ -12,7 +12,7 @@ const ICON_ASSETS = {
 };
 
 // Update to the base URL that accepts a username path parameter
-const SENT_API_BASE_URL = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/send/';
+const SENT_API_BASE_URL = 'https://api.codingboss.in/device/send/';
 
 // Utility function to get a consistent color for the avatar (reused from MailHome)
 const getAvatarColor = (name) => {

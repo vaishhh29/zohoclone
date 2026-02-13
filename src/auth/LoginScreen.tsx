@@ -4,10 +4,9 @@ import {
   SafeAreaView, KeyboardAvoidingView, Platform, Alert, Image, ActivityIndicator
 } from 'react-native';
 
-const LOGIN_API = 'https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/mail/';
+const LOGIN_API = 'https://api.codingboss.in/device/mail/';
 
-// Pass onAuthSuccess (from context) instead of navigation props
-const LoginScreen = ({ route, onAuthSuccess }) => { 
+ const LoginScreen = ({ route, onAuthSuccess }) => { 
   const [email, setEmail] = useState(route.params?.username || '');
   const [password, setPassword] = useState('');
   const [secure, setSecure] = useState(true);

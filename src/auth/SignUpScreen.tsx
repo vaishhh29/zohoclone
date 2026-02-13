@@ -5,7 +5,7 @@ import {
   SafeAreaView, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, Image
 } from 'react-native';
 
-const SIGNUP_API = "https://gemmiform-enforcedly-brittany.ngrok-free.dev/device/mail/";
+const SIGNUP_API = "https://api.codingboss.in/device/mail/";
 
 const SignupScreen = ({ navigation }) => {
   const [email, setEmail] = useState('');
